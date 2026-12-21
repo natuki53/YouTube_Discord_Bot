@@ -11,3 +11,7 @@ davey==0.1.7
 psutil
 cryptography>=44,<48
 numpy==2.4.6
+mcp==2.4.0
+uvicorn>=0.34,<1
+fastmcp==4.2.10
+py-key-value-aio[disk]

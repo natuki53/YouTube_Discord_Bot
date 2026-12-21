@@ -72,6 +72,7 @@ class YouTubeBotMain:
         )
         self.music_control = MusicControl(self.player_manager)
         self.web_server = None
+        self.music_mcp = None
         self._loop_monitor = None
         self.bot.setup_hook = self._setup
         original_close = self.bot.close
@@ -81,6 +82,8 @@ class YouTubeBotMain:
                 if self._loop_monitor is not None:
                     self._loop_monitor.cancel()
                     await asyncio.gather(self._loop_monitor, return_exceptions=True)
+                if self.music_mcp:
+                    await self.music_mcp.close()
                 if self.web_server:
                     await self.web_server.close()
             finally:
@@ -178,6 +181,15 @@ class YouTubeBotMain:
     async def _setup(self):
         self._loop_monitor = asyncio.create_task(_monitor_event_loop())
         await self._setup_web()
+        if os.environ.get("MUSIC_MCP_ENABLED") == "1":
+            from bot.music.mcp_discord import MusicMcpListener, config_from_env
+
+            try:
+                listener = MusicMcpListener()
+                await listener.start(self.bot, self.music_control, config_from_env(os.environ))
+                self.music_mcp = listener
+            except (ImportError, ValueError, OSError):
+                logger.error("Music MCP stayed disabled: check dependencies and configuration")
 
     async def _setup_web(self):
         from bot.web.configuration import WebConfig
