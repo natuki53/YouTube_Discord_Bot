@@ -5,12 +5,15 @@ the existing Web UI and Discord slash commands are independent.
 
 Every caller signs in to Discord via FastMCP's Discord OAuth provider, using
 only the identify scope. The proxy runs OAuth with PKCE and user consent, and
-accepts only ChatGPT callback URLs. Membership and voice state are checked by
+accepts the ChatGPT callback URLs and the Codex loopback callback
+`http://127.0.0.1:<port>/callback`. Membership and voice state are checked by
 the bot for each use. No email, Discord guild list scope, or account allowlist
 is required. Targets are limited to configured Discord guilds plus a notification
 channel per guild. If the caller has no eligible active call or more than one,
 nothing changes. Playback rechecks the selected voice channel around the search,
 and the existing MusicControl will not move a bot from another active channel.
+`music_status` returns the current track and the waiting track titles in playback
+order for the caller's current call.
 
 ## Deployment
 
@@ -30,3 +33,14 @@ and the existing MusicControl will not move a bot from another active channel.
   connect the private ChatGPT plugin from a real Discord account and use
   music_status before attempting any playback. To revoke a guild, remove it
   from the mapping and roll out the updated runtime configuration.
+
+## Codex sign-in
+
+Run `codex mcp login music-room` and complete Discord authorization in your
+browser. If the CLI cannot find the server bundled with the installed plugin,
+pass the same server URL for the login command. Replace the example host with
+the deployed MCP hostname.
+
+```sh
+codex mcp -c 'mcp_servers.music-room.url="https://music.example.com/mcp"' login music-room
+```

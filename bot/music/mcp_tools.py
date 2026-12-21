@@ -119,17 +119,19 @@ class MusicTools:
                     "title": track.title, "url": track.url, "request_id": track.queue_id}
 
     async def status(self, actor_id: int, *, expected_vc_id: int | None = None):
-        """Return only playback status and the current track in the caller's VC."""
+        """Return the playback state and waiting track titles in the caller's VC."""
         guild, _, vc_id = await self._context(actor_id)
         if expected_vc_id is not None and vc_id != expected_vc_id:
             raise ControlError("通話先が変わったため、もう一度リクエストしてください。")
         player = self.control.manager.get_existing(guild.id)
-        if player is None:
-            return {"status": "idle", "title": None, "queue_count": 0}
+        voice = guild.voice_client
+        if player is None or voice is None or not voice.is_connected():
+            return {"status": "idle", "title": None, "queue_count": 0, "queue_titles": []}
         snap = player.get_queue_snapshot()
         track = snap["current"]
         return {
-            "status": player.get_playback_status(guild.voice_client),
+            "status": player.get_playback_status(voice),
             "title": track.title if track else None,
             "queue_count": len(snap["queue"]),
+            "queue_titles": [queued_track.title for queued_track in snap["queue"]],
         }

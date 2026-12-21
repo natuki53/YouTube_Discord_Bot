@@ -18,6 +18,34 @@ class DiscordOAuthRouteTests(unittest.TestCase):
             config_from_env({"MUSIC_MCP_ENABLED": "1", "MUSIC_MCP_HOSTNAME": "music.example.test",
                              "MUSIC_MCP_GUILDS_JSON": "{}"})
 
+    def test_oauth_registration_accepts_codex_loopback_callback(self):
+        cfg = dict(hostname="music.example.test", client_id="123",
+                   client_secret="test-only-not-a-real-secret", signing_key="test-only-key",
+                   storage_key=Fernet.generate_key().decode())
+        expected_statuses = {
+            "http://127.0.0.1:51004/callback": 201,
+            "http://127.0.0.1:49152/callback": 201,
+            "https://chatgpt.com/connector_platform_oauth_redirect": 201,
+            "https://chatgpt.com/connector/oauth/test-callback": 201,
+            "http://127.0.0.1:51004/other": 400,
+            "https://example.test/callback": 400,
+        }
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as path:
+            auth = create_discord_auth(cfg, Path(path))
+            server = create_discord_mcp(None, None, {}, auth)
+            with TestClient(server.http_app(path="/mcp", stateless_http=True, json_response=True),
+                            base_url="https://music.example.test") as client:
+                for redirect, status in expected_statuses.items():
+                    with self.subTest(redirect=redirect):
+                        response = client.post("/register", json={
+                            "client_name": "Codex test",
+                            "redirect_uris": [redirect],
+                            "grant_types": ["authorization_code", "refresh_token"],
+                            "response_types": ["code"],
+                            "token_endpoint_auth_method": "none",
+                        })
+                        self.assertEqual(response.status_code, status)
+
     def test_oauth_discovery_and_member_identity_at_tool_entry(self):
         host = "https://music.example.test"
         cfg = dict(hostname="music.example.test", client_id="123",

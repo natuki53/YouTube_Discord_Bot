@@ -67,5 +67,27 @@ class MusicToolsTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_status_does_not_create_player(self):
         self.assertEqual(await self.tools.status(2),
-                         {"status": "idle", "title": None, "queue_count": 0})
+                         {"status": "idle", "title": None, "queue_count": 0, "queue_titles": []})
         self.control.manager.get_existing.assert_called_once_with(1)
+
+    async def test_status_returns_waiting_tracks_in_order(self):
+        self.guild.voice_client = NS(is_connected=lambda: True)
+        self.control.manager.get_existing.return_value = NS(
+            get_queue_snapshot=lambda: {
+                "current": NS(title="Playing"),
+                "queue": [NS(title="First"), NS(title="Second")],
+            },
+            get_playback_status=lambda voice: "paused",
+        )
+        self.assertEqual(await self.tools.status(2, expected_vc_id=4), {
+            "status": "paused", "title": "Playing", "queue_count": 2,
+            "queue_titles": ["First", "Second"],
+        })
+
+    async def test_status_skips_disconnected_players(self):
+        player = Mock()
+        self.guild.voice_client = NS(is_connected=lambda: False)
+        self.control.manager.get_existing.return_value = player
+        self.assertEqual(await self.tools.status(2, expected_vc_id=4),
+                         {"status": "idle", "title": None, "queue_count": 0, "queue_titles": []})
+        player.get_queue_snapshot.assert_not_called()

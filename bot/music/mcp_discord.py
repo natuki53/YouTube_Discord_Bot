@@ -58,6 +58,7 @@ def create_discord_auth(config, storage_path):
         allowed_client_redirect_uris=[
             "https://chatgpt.com/connector/oauth/*",
             "https://chatgpt.com/connector_platform_oauth_redirect",
+            "http://127.0.0.1:*/callback",
         ],
         jwt_signing_key=config["signing_key"],
         client_storage=FernetEncryptionWrapper(
@@ -100,7 +101,7 @@ def create_discord_mcp(bot, control, guild_channels, auth):
 
     @server.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     async def music_status() -> dict:
-        """Read playback status from your current allowed Discord call."""
+        """Read playback status and waiting track titles in order from your current allowed Discord call."""
         try:
             tools, actor, _, expected_vc = context()
             return await tools.status(actor, expected_vc_id=expected_vc)
